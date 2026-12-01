@@ -1,15 +1,17 @@
 const { serverContext } = require("./server-resolver");
 const childProcess = require("node:child_process");
+const { createRequire } = require("node:module");
 const path = require("node:path");
-const { configurationContext, workspaceConfiguration } = require(
-  path.join(lumine.packages.resolvePackagePath("ide"), "lib", "workspace-configuration"),
-);
 const { pathToFileURL, fileURLToPath } = require("node:url");
-const {
-  createMessageConnection,
-  StreamMessageReader,
-  StreamMessageWriter,
-} = require("vscode-jsonrpc/node");
+
+const requireIde = createRequire(
+  path.join(lumine.packages.resolvePackagePath("ide"), "package.json"),
+);
+const { configurationContext, workspaceConfiguration } = requireIde(
+  "./lib/workspace-configuration",
+);
+const { createMessageConnection, StreamMessageReader, StreamMessageWriter } =
+  requireIde("vscode-jsonrpc/node");
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const withTimeout = (promise, label, timeout = 30000) => {
