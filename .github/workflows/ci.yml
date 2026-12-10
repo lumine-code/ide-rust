@@ -69,9 +69,8 @@ jobs:
             ide-rust/package-lock.json
             ide/package-lock.json
       - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb libx11-dev libxkbfile-dev libsecret-1-dev
+        working-directory: lumine
+        run: node script/install-headless-dependencies.js xvfb libx11-dev libxkbfile-dev libsecret-1-dev
       - name: Use HTTPS for git dependencies
         run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
       - name: Install the Rust SDK
