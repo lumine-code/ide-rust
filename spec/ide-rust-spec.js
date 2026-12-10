@@ -155,16 +155,25 @@ describe("ide-rust adapter and server management", () => {
     expect(server.probeServer.calls.allArgs().map(([command]) => command)).toEqual([proxy, native]);
   });
   it("uses rustup's real binary only after PATH candidates fail", async () => {
-    const { paths, binary } = nativeFixture(["cargo", "toolchain"]);
+    const { paths, binary } = nativeFixture(["cargo", "later", "toolchain"]);
     const rustup = binary(paths[0], "rustup"),
-      analyzer = binary(paths[1], "rust-analyzer");
+      analyzer = binary(paths[2], "rust-analyzer");
     spyOn(server, "run").and.resolveTo(analyzer);
     spyOn(server, "probeServer").and.resolveTo("component-version");
+    const statSync = jasmine.createSpy("PATH stat").and.callFake(fs.statSync);
     const context = serverContext({
-      resolver: createServerResolver({ environment: { PATH: paths[0] } }),
+      resolver: createServerResolver({
+        environment: { PATH: paths.slice(0, 2).join(path.delimiter) },
+        fileSystem: { ...fs, statSync },
+      }),
     });
     expect((await server.resolveServer(context)).command).toBe(analyzer);
     expect(server.run).toHaveBeenCalledWith(rustup, ["which", "rust-analyzer"], {});
+    expect(
+      statSync.calls
+        .allArgs()
+        .filter(([filename]) => /^rustup(?:\.exe)?$/.test(path.basename(filename))),
+    ).toEqual([[rustup]]);
   });
   it("treats an unavailable rustup component as a missing server", async () => {
     const { paths, binary } = nativeFixture(["cargo"]);
