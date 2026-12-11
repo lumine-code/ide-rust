@@ -253,8 +253,12 @@ liveSuite("ide-rust through the real ide service", () => {
     const waitFor = async (check, label) => {
       const deadline = Date.now() + 60000;
       while (Date.now() < deadline) {
-        const value = await check();
-        if (value) return value;
+        try {
+          const value = await check();
+          if (value) return value;
+        } catch (error) {
+          if (![-32801, -32802].includes(error.code)) throw error;
+        }
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
       throw new Error(`${label} timed out.`);
@@ -266,14 +270,10 @@ liveSuite("ide-rust through the real ide service", () => {
     expect(session.adapter.id).toBe("ide-rust");
     const uri = fileUri(project.filePath);
     const params = { textDocument: { uri }, position: positionOf(project.source, "add(1", 0, 1) };
-    const hover = await waitFor(async () => {
-      try {
-        return await session.request("textDocument/hover", params);
-      } catch (error) {
-        if ([-32801, -32802].includes(error.code)) return null;
-        throw error;
-      }
-    }, "Rust hover through ide");
+    const hover = await waitFor(
+      () => session.request("textDocument/hover", params),
+      "Rust hover through ide",
+    );
     expect(hover.contents.value).toContain("Adds two integer values.");
     lumine.config.set("ide-rust.features.hover", false);
     expect(await service.activeSessionForFeature(editor, "textDocument/hover", "hover")).toBeNull();
@@ -284,9 +284,20 @@ liveSuite("ide-rust through the real ide service", () => {
     expect(
       await service.activeSessionForFeature(editor, "textDocument/codeLens", "codeLens"),
     ).toBeNull();
-    const edits = await session.request("textDocument/rename", {
+    const renameTarget = {
       textDocument: { uri },
       position: positionOf(project.source, "fn add", 0, 4),
+    };
+    const modelUri = fileUri(path.join(project.rootPath, "src", "model.rs"));
+    await waitFor(async () => {
+      const references = await session.request("textDocument/references", {
+        ...renameTarget,
+        context: { includeDeclaration: false },
+      });
+      return references?.some((reference) => sameUri(reference.uri, modelUri));
+    }, "Rust references across modules through ide");
+    const edits = await session.request("textDocument/rename", {
+      ...renameTarget,
       newName: "combine",
     });
     const applied = await service.applyWorkspaceEdit(edits, "Rename Rust function", session);
