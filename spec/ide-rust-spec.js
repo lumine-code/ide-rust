@@ -160,20 +160,21 @@ describe("ide-rust adapter and server management", () => {
       analyzer = binary(paths[2], "rust-analyzer");
     spyOn(server, "run").and.resolveTo(analyzer);
     spyOn(server, "probeServer").and.resolveTo("component-version");
-    const statSync = jasmine.createSpy("PATH stat").and.callFake(fs.statSync);
+    const stat = jasmine.createSpy("PATH stat").and.callFake(fs.promises.stat);
     const context = serverContext({
       resolver: createServerResolver({
         environment: { PATH: paths.slice(0, 2).join(path.delimiter) },
-        fileSystem: { ...fs, statSync },
+        fileSystem: { ...fs, promises: { ...fs.promises, stat } },
       }),
     });
     expect((await server.resolveServer(context)).command).toBe(analyzer);
     expect(server.run).toHaveBeenCalledWith(rustup, ["which", "rust-analyzer"], {});
+    // Discovery and launch validation both read the selected executable.
     expect(
-      statSync.calls
+      stat.calls
         .allArgs()
         .filter(([filename]) => /^rustup(?:\.exe)?$/.test(path.basename(filename))),
-    ).toEqual([[rustup]]);
+    ).toEqual([[rustup], [rustup]]);
   });
   it("treats an unavailable rustup component as a missing server", async () => {
     const { paths, binary } = nativeFixture(["cargo"]);
