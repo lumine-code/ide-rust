@@ -155,7 +155,7 @@ describe("ide-rust adapter and server management", () => {
       version: "native-version",
     });
     assert.deepEqual(
-      server.probeServer.mock.calls.map((call) => call.arguments).map(([command]) => command),
+      globalThis.callArgs(server.probeServer).map(([command]) => command),
       [proxy, native],
     );
   });
@@ -173,15 +173,11 @@ describe("ide-rust adapter and server management", () => {
       }),
     });
     assert.equal((await server.resolveServer(context)).command, analyzer);
-    assert.ok(
-      server.run.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [rustup, ["which", "rust-analyzer"], {}]),
-      ),
-    );
+    globalThis.assertCalledWith(server.run, rustup, ["which", "rust-analyzer"], {});
     // Discovery and launch validation both read the selected executable.
     assert.deepEqual(
-      stat.mock.calls
-        .map((call) => call.arguments)
+      globalThis
+        .callArgs(stat)
         .filter(([filename]) => /^rustup(?:\.exe)?$/.test(path.basename(filename))),
       [[rustup], [rustup]],
     );
@@ -344,10 +340,9 @@ describe("ide-rust adapter and server management", () => {
       ),
       { message: /does not contain/ },
     );
-    assert.deepEqual(
-      api.githubReleaseByTag.mock.calls.map((call) => call.arguments),
-      [["rust-lang/rust-analyzer", "2026-09-21"]],
-    );
+    assert.deepEqual(globalThis.callArgs(api.githubReleaseByTag), [
+      ["rust-lang/rust-analyzer", "2026-09-21"],
+    ]);
     assert.equal(api.latestGithubRelease.mock.callCount(), 0);
   });
   it("extracts a verified Windows zip through the hub install API", async () => {
@@ -379,18 +374,10 @@ describe("ide-rust adapter and server management", () => {
       }),
       { version: "2026-09-28", binary: "rust-analyzer.exe" },
     );
-    assert.ok(
-      api.downloadFile.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, [
-          "https://example.test/server.zip",
-          scratch,
-          {
-            type: "zip",
-            digest,
-          },
-        ]),
-      ),
-    );
+    globalThis.assertCalledWith(api.downloadFile, "https://example.test/server.zip", scratch, {
+      type: "zip",
+      digest,
+    });
   });
   it("looks up the newest stable release through the hub", async () => {
     const result = { version: "2026-09-28" };
@@ -398,10 +385,6 @@ describe("ide-rust adapter and server management", () => {
       latestGithubRelease: mock.fn(async () => result),
     };
     assert.equal(await server.latestServerVersion(serverApi(api)), "2026-09-28");
-    assert.ok(
-      api.latestGithubRelease.mock.calls.some((call) =>
-        isDeepStrictEqual(call.arguments, ["rust-lang/rust-analyzer"]),
-      ),
-    );
+    globalThis.assertCalledWith(api.latestGithubRelease, "rust-lang/rust-analyzer");
   });
 });

@@ -290,19 +290,19 @@ liveSuite("ide-rust through the real ide service", () => {
     "routes Rust requests, honors feature switches and applies project renames",
     { timeout: 90000 },
     async () => {
-      const waitFor = async (check, label) => {
-        const deadline = Date.now() + 60000;
-        while (Date.now() < deadline) {
-          try {
-            const value = await check();
-            if (value) return value;
-          } catch (error) {
-            if (![-32801, -32802].includes(error.code)) throw error;
-          }
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        throw new Error(`${label} timed out.`);
-      };
+      const waitFor = (check, label) =>
+        globalThis.conditionPromise(
+          async () => {
+            try {
+              return await check();
+            } catch (error) {
+              if (![-32801, -32802].includes(error.code)) throw error;
+              return false;
+            }
+          },
+          label,
+          60000,
+        );
       const session = await waitFor(
         () => service.activeSessionForFeature(editor, "textDocument/hover", "hover"),
         "Rust session",
