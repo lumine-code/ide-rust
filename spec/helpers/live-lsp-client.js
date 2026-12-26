@@ -13,7 +13,6 @@ const { configurationContext, workspaceConfiguration } = requireIde(
 const { createMessageConnection, StreamMessageReader, StreamMessageWriter } =
   requireIde("vscode-jsonrpc/node");
 
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const withTimeout = (promise, label, timeout = 30000) => {
   let timer;
   return Promise.race([
@@ -204,18 +203,19 @@ class LiveLspClient {
       textDocument: { uri, languageId, version: 1, text },
     });
   }
-  async waitFor(check, label, timeout = 60000) {
-    const start = Date.now();
-    while (Date.now() - start < timeout) {
-      try {
-        const result = await check();
-        if (result) return result;
-      } catch (error) {
-        if (![-32801, -32802].includes(error.code)) throw error;
-      }
-      await delay(100);
-    }
-    throw new Error(`${label} timed out; stderr: ${this.stderr}`);
+  waitFor(check, label, timeout = 60000) {
+    return globalThis.conditionPromise(
+      async () => {
+        try {
+          return await check();
+        } catch (error) {
+          if (![-32801, -32802].includes(error.code)) throw error;
+        }
+      },
+      () => label + "; stderr: " + this.stderr,
+      timeout,
+      100,
+    );
   }
   async stop() {
     if (!this.connection) return;
